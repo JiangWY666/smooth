@@ -22,8 +22,9 @@ pub fn more_apps(st: &State, sh: &Shared, mut ctx: Ctx) -> bool {
     st.tasks_on(ctx.monitor).len() > ctx.apps
 }
 /// How far the islands move towards the edge to lie in the middle of the strip, when that is one piece of glass.
+/// Never pushes them away from the edge when `distance` is already smaller than the gap on the other side.
 pub fn sink(st: &State) -> f32 {
-    ((st.cfg.bar.distance - 4.0) / 2.0).round()
+    ((st.cfg.bar.distance - 4.0) / 2.0).round().max(0.0)
 }
 
 /// Whether the islands go from right to left, as the taskbar of Windows does in such a language. An upright bar stays on the
@@ -740,6 +741,22 @@ mod tests {
                 assert_eq!((pill.off, seat(v[0].1).at, last), (distance, distance, distance), "{edge:?}");
                 assert_eq!(strip(&st) - pill.far(), 4.0, "the windows end just above it");
             }
+        }
+    }
+    #[test]
+    fn the_strip_never_pushes_islands_away_from_the_edge() {
+        let (_, mut st) = screen(1920.0, 1080.0);
+        for d in 0..=4 {
+            st.cfg.bar.distance = d as f32;
+            assert_eq!(sink(&st), 0.0, "distance = {d}");
+        }
+        st.cfg.bar.distance = 8.0;
+        assert_eq!(sink(&st), 2.0);
+        st.cfg.bar.distance = Bar::DISTANCE_MAX;
+        assert_eq!(sink(&st), 10.0);
+        for d in 0..=Bar::DISTANCE_MAX as u32 {
+            st.cfg.bar.distance = d as f32;
+            assert!(sink(&st) >= 0.0 && sink(&st) <= st.cfg.bar.distance, "distance = {d}");
         }
     }
 }
